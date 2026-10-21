@@ -29,6 +29,48 @@ enum TreatmentPlanStatus {
   CANCELLED
 }
 
+enum FreeTreatmentApplicationStatus {
+  NEW
+  IN_REVIEW
+  WAITING_FOR_INFORMATION
+  EVALUATED
+  RESOLVED
+  CANCELLED
+}
+
+enum PatientCommunicationType {
+  PHONE
+  IN_PERSON
+  EMAIL
+  OTHER
+}
+
+enum PatientFollowUpStatus {
+  NOT_REQUIRED
+  PENDING
+  WAITING_FOR_RESPONSE
+  COMPLETED
+  CANCELLED
+}
+
+enum TravelSupportStatus {
+  PLANNING
+  WAITING_FOR_INFORMATION
+  ORGANIZING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum TravelSupportTaskStatus {
+  NOT_REQUIRED
+  PLANNING
+  WAITING_FOR_INFORMATION
+  ARRANGED
+  COMPLETED
+  CANCELLED
+}
+
 enum ToothStatus {
   HEALTHY
   CARIES
@@ -58,6 +100,12 @@ model User {
   patient      Patient?
   auditLogs    AuditLog[]
   documents    PatientDocument[]
+  freeTreatmentApplicationsCreated  FreeTreatmentApplication[] @relation("FreeTreatmentApplicationCreator")
+  freeTreatmentApplicationsAssigned FreeTreatmentApplication[] @relation("FreeTreatmentApplicationAssignee")
+  travelSupportsCreated             PatientTravelSupport[]     @relation("PatientTravelSupportCreator")
+  travelSupportsAssigned            PatientTravelSupport[]     @relation("PatientTravelSupportAssignee")
+  communicationsCreated            PatientCommunication[]     @relation("PatientCommunicationCreator")
+  communicationsAssigned           PatientCommunication[]     @relation("PatientCommunicationAssignee")
   createdAt    DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
 }
@@ -80,6 +128,9 @@ model Patient {
   treatmentPlans TreatmentPlan[]
   teeth          PatientTooth[]
   documents      PatientDocument[]
+  freeTreatmentApplications FreeTreatmentApplication[]
+  travelSupports PatientTravelSupport[]
+  communications PatientCommunication[]
   createdAt      DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
 
@@ -150,6 +201,8 @@ model TreatmentPlan {
   createdByDoctor   Doctor?             @relation(fields: [createdByDoctorId], references: [id], onDelete: Restrict)
   items             TreatmentPlanItem[]
   payments          Payment[]
+  travelSupports    PatientTravelSupport[]
+  communications    PatientCommunication[]
   createdAt         DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @db.Timestamptz(3)
 
@@ -188,6 +241,8 @@ model Appointment {
   patient     Patient           @relation(fields: [patientId], references: [id], onDelete: Restrict)
   doctor      Doctor            @relation(fields: [doctorId], references: [id], onDelete: Restrict)
   treatment   Treatment?        @relation(fields: [treatmentId], references: [id], onDelete: Restrict)
+  travelSupports PatientTravelSupport[]
+  communications PatientCommunication[]
   createdAt   DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
 
@@ -211,6 +266,71 @@ model Payment {
   @@index([treatmentPlanId, paidAt])
 }
 
+model FreeTreatmentApplication {
+  id                String                         @id @default(uuid()) @db.Uuid
+  firstName         String                         @db.VarChar(100)
+  lastName          String                         @db.VarChar(100)
+  phone             String                         @db.VarChar(32)
+  email             String?                        @db.VarChar(320)
+  requestDescription String                        @db.Text
+  applicationNotes  String?                        @db.Text
+  assessmentNotes   String?                        @db.Text
+  applicationDate   DateTime                       @default(now()) @db.Timestamptz(3)
+  status            FreeTreatmentApplicationStatus @default(NEW)
+  patientId         String?                        @db.Uuid
+  assignedToUserId  String?                        @db.Uuid
+  createdByUserId   String?                        @db.Uuid
+  patient           Patient?                       @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  assignedTo        User?                          @relation("FreeTreatmentApplicationAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  createdBy         User?                          @relation("FreeTreatmentApplicationCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  communications   PatientCommunication[]
+  createdAt         DateTime                       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                       @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([assignedToUserId, createdAt])
+  @@index([patientId])
+  @@index([phone])
+  @@index([email])
+  @@index([lastName, firstName])
+}
+
+model PatientTravelSupport {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  patientId            String                  @db.Uuid
+  appointmentId        String?                 @db.Uuid
+  treatmentPlanId      String?                 @db.Uuid
+  assignedToUserId     String?                 @db.Uuid
+  createdByUserId      String?                 @db.Uuid
+  travelStartDate      DateTime?               @db.Date
+  travelEndDate        DateTime?               @db.Date
+  originCountry        String?                 @db.VarChar(100)
+  originCity           String?                 @db.VarChar(100)
+  preferredLanguage    String?                 @db.VarChar(80)
+  status               TravelSupportStatus    @default(PLANNING)
+  transferStatus       TravelSupportTaskStatus @default(NOT_REQUIRED)
+  arrivalTransferInfo  String?                 @db.Text
+  departureTransferInfo String?                @db.Text
+  accommodationStatus  TravelSupportTaskStatus @default(NOT_REQUIRED)
+  accommodationNotes   String?                 @db.Text
+  organizationNotes    String?                 @db.Text
+  patient              Patient                 @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  appointment          Appointment?            @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  treatmentPlan        TreatmentPlan?          @relation(fields: [treatmentPlanId], references: [id], onDelete: SetNull)
+  assignedTo           User?                   @relation("PatientTravelSupportAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  createdBy            User?                   @relation("PatientTravelSupportCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt            DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime                @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([patientId, createdAt])
+  @@index([assignedToUserId, createdAt])
+  @@index([travelStartDate])
+  @@index([appointmentId])
+  @@index([treatmentPlanId])
+}
+
 model PatientDocument {
   id               String    @id @default(uuid()) @db.Uuid
   patientId        String    @db.Uuid
@@ -228,6 +348,37 @@ model PatientDocument {
   @@index([patientId, uploadedAt])
   @@index([uploadedByUserId, uploadedAt])
   @@index([patientId, deletedAt, uploadedAt])
+}
+
+model PatientCommunication {
+  id                        String                    @id @default(uuid()) @db.Uuid
+  patientId                 String                    @db.Uuid
+  createdByUserId           String                    @db.Uuid
+  assignedToUserId          String?                   @db.Uuid
+  appointmentId             String?                   @db.Uuid
+  treatmentPlanId           String?                   @db.Uuid
+  freeTreatmentApplicationId String?                  @db.Uuid
+  type                      PatientCommunicationType
+  contactedAt               DateTime?                 @db.Timestamptz(3)
+  summary                   String?                   @db.VarChar(1000)
+  followUpAt                DateTime?                 @db.Timestamptz(3)
+  followUpStatus            PatientFollowUpStatus     @default(NOT_REQUIRED)
+  patient                   Patient                   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  createdBy                 User                      @relation("PatientCommunicationCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  assignedTo                User?                     @relation("PatientCommunicationAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  appointment               Appointment?              @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  treatmentPlan             TreatmentPlan?            @relation(fields: [treatmentPlanId], references: [id], onDelete: SetNull)
+  freeTreatmentApplication  FreeTreatmentApplication? @relation(fields: [freeTreatmentApplicationId], references: [id], onDelete: SetNull)
+  createdAt                 DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime                  @updatedAt @db.Timestamptz(3)
+
+  @@index([patientId, createdAt])
+  @@index([createdByUserId, createdAt])
+  @@index([followUpStatus, followUpAt])
+  @@index([assignedToUserId, followUpAt])
+  @@index([appointmentId])
+  @@index([treatmentPlanId])
+  @@index([freeTreatmentApplicationId])
 }
 
 model AuditLog {

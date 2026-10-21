@@ -16,6 +16,7 @@ const PENDING_APPOINTMENT_STATUSES = [
   AppointmentStatus.SCHEDULED,
   AppointmentStatus.CONFIRMED,
 ] as const;
+const OPEN_FOLLOW_UP_STATUSES = ["PENDING", "WAITING_FOR_RESPONSE"] as const;
 
 type CurrencyAmountRow = {
   currency: string;
@@ -54,6 +55,12 @@ export type CurrencyTotal = {
   formattedAmount: string;
 };
 
+export type FollowUpDashboardSummary = {
+  overdueCount: number | null;
+  upcomingCount: number | null;
+  loadError: boolean;
+};
+
 export type AdminDashboardData = {
   patientCount: number;
   appointmentCount: number;
@@ -66,6 +73,7 @@ export type AdminDashboardData = {
   recentPayments: DashboardPayment[];
   collections: CurrencyTotal[];
   outstandingBalances: CurrencyTotal[];
+  followUps: FollowUpDashboardSummary;
 };
 
 export type StaffDashboardData = {
@@ -75,6 +83,7 @@ export type StaffDashboardData = {
   recentPatients: DashboardPatient[];
   recentPayments: DashboardPayment[];
   outstandingBalances: CurrencyTotal[];
+  followUps: FollowUpDashboardSummary;
 };
 
 export type DoctorDashboardData = {
@@ -86,6 +95,7 @@ export type DoctorDashboardData = {
   completedTodayCount: number;
   appointments: DashboardAppointment[];
   patients: DashboardPatient[];
+  followUps: FollowUpDashboardSummary;
 };
 
 function getTodayWhere(now: Date) {
@@ -153,6 +163,43 @@ function getOutstandingBalances(): Promise<CurrencyTotal[]> {
       ORDER BY plan."currency"
     `,
   );
+}
+
+async function getFollowUpSummary(
+  now: Date,
+  createdByUserId?: string,
+): Promise<FollowUpDashboardSummary> {
+  const upcomingEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const scope = createdByUserId ? { createdByUserId } : {};
+  try {
+    const [overdueCount, upcomingCount] = await Promise.all([
+      prisma.patientCommunication.count({
+        where: {
+          ...scope,
+          followUpStatus: { in: [...OPEN_FOLLOW_UP_STATUSES] },
+          followUpAt: { lt: now },
+        },
+      }),
+      prisma.patientCommunication.count({
+        where: {
+          ...scope,
+          followUpStatus: { in: [...OPEN_FOLLOW_UP_STATUSES] },
+          followUpAt: { gte: now, lt: upcomingEnd },
+        },
+      }),
+    ]);
+    return { overdueCount, upcomingCount, loadError: false };
+  } catch (error) {
+    const errorCode =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof error.code === "string"
+        ? error.code
+        : "UNKNOWN";
+    console.error("Dashboard takip özeti yüklenemedi.", { errorCode });
+    return { overdueCount: null, upcomingCount: null, loadError: true };
+  }
 }
 
 async function getTodayAppointments(
@@ -277,6 +324,7 @@ export async function getAdminDashboardData(
     recentPayments,
     collections,
     outstandingBalances,
+    followUps,
   ] = await Promise.all([
     prisma.patient.count(),
     prisma.appointment.count(),
@@ -298,6 +346,7 @@ export async function getAdminDashboardData(
     getRecentPayments(5),
     getCollectionTotals(),
     getOutstandingBalances(),
+    getFollowUpSummary(now),
   ]);
 
   return {
@@ -321,13 +370,14 @@ export async function getAdminDashboardData(
       outstandingBalances.length > 0
         ? outstandingBalances
         : [{ currency: "TRY", formattedAmount: formatMoney(new Prisma.Decimal(0), "TRY") }],
+    followUps,
   };
 }
 
 export async function getStaffDashboardData(
   now = new Date(),
 ): Promise<StaffDashboardData> {
-  const [patientCount, todayAppointmentCount, appointments, recentPatients, recentPayments, outstandingBalances] =
+  const [patientCount, todayAppointmentCount, appointments, recentPatients, recentPayments, outstandingBalances, followUps] =
     await Promise.all([
       prisma.patient.count(),
       prisma.appointment.count({ where: getTodayWhere(now) }),
@@ -335,6 +385,7 @@ export async function getStaffDashboardData(
       getRecentPatients(5),
       getRecentPayments(5),
       getOutstandingBalances(),
+      getFollowUpSummary(now),
     ]);
 
   return {
@@ -347,6 +398,7 @@ export async function getStaffDashboardData(
       outstandingBalances.length > 0
         ? outstandingBalances
         : [{ currency: "TRY", formattedAmount: formatMoney(new Prisma.Decimal(0), "TRY") }],
+    followUps,
   };
 }
 
@@ -370,11 +422,12 @@ export async function getDoctorDashboardData(
       completedTodayCount: 0,
       appointments: [],
       patients: [],
+      followUps: { overdueCount: 0, upcomingCount: 0, loadError: false },
     };
   }
 
   const { start, end, nextWeekEnd } = getIstanbulDayBounds(now);
-  const [patientCount, todayAppointmentCount, upcomingAppointmentCount, completedTodayCount, appointments, patients] =
+  const [patientCount, todayAppointmentCount, upcomingAppointmentCount, completedTodayCount, appointments, patients, followUps] =
     await Promise.all([
       prisma.patient.count({
         where: {
@@ -407,6 +460,7 @@ export async function getDoctorDashboardData(
       }),
       getTodayAppointments(now, doctor.id),
       getRecentPatients(5, doctor.id),
+      getFollowUpSummary(now, userId),
     ]);
 
   return {
@@ -418,6 +472,7 @@ export async function getDoctorDashboardData(
     completedTodayCount,
     appointments,
     patients,
+    followUps,
   };
 }
 

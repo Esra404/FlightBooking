@@ -15,6 +15,7 @@ import {
   type AdminDashboardData,
   type DashboardAppointment,
   type DoctorDashboardData,
+  type FollowUpDashboardSummary,
   type StaffDashboardData,
 } from "@/lib/dashboard/data";
 
@@ -111,6 +112,51 @@ function EmptyState({ children }: { children: ReactNode }) {
     <p className="rounded-md bg-[var(--canvas)] px-4 py-5 text-center text-sm text-[var(--muted)]">
       {children}
     </p>
+  );
+}
+
+function FollowUpOverview({
+  summary,
+}: {
+  summary: FollowUpDashboardSummary;
+}) {
+  return (
+    <Section
+      title="Hasta Geri Dönüş Takipleri"
+      action={
+        <Link
+          className="text-xs font-medium text-[var(--accent-strong)] hover:underline"
+          href="/patient-follow-ups"
+        >
+          Tüm takipler
+        </Link>
+      }
+    >
+      {summary.loadError ? (
+        <p
+          className="mb-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          role="alert"
+        >
+          Takip özeti yüklenemedi. Lütfen sistem yöneticisine başvurun.
+        </p>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <MetricLinkCard
+          action="Gecikenleri Gör"
+          href="/patient-follow-ups?period=overdue"
+          icon={Clock3}
+          label="Geciken Geri Dönüşler"
+          value={summary.overdueCount ?? "—"}
+        />
+        <MetricLinkCard
+          action="Yaklaşanları Gör"
+          href="/patient-follow-ups?period=upcoming"
+          icon={CalendarDays}
+          label="Önümüzdeki 7 Gün"
+          value={summary.upcomingCount ?? "—"}
+        />
+      </div>
+    </Section>
   );
 }
 
@@ -322,6 +368,7 @@ export function AdminDashboard({
         <MetricLinkCard action="Ödemeleri Gör" detail="Kaydedilen tahsilat" href="/payments" icon={CreditCard} label="Toplam Tahsilat" value={<MoneyTotals totals={data.collections} />} />
         <MetricLinkCard action="Ödemeleri Gör" href="/payments" icon={CreditCard} label="Bekleyen Ödeme" value={<MoneyTotals totals={data.outstandingBalances} />} detail="İptal edilmemiş tedavi planlarında kalan tutar" />
       </section>
+      <FollowUpOverview summary={data.followUps} />
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
         <Section title="Bugünkü Randevular" action={<div className="flex flex-wrap items-center justify-end gap-3"><span className="text-xs text-[var(--muted)]">Bekleyen: {data.pendingAppointmentCount}</span><Link className="text-xs font-medium text-[var(--accent-strong)] hover:underline" href="/appointments">Tüm randevular</Link></div>}>
           <AppointmentRows appointments={data.appointments} showDoctor />
@@ -361,6 +408,7 @@ export function DoctorDashboard({
         <MetricLinkCard action="Yaklaşanları Gör" href="/appointments" icon={Clock3} label="Yaklaşan Randevularım" value={data.upcomingAppointmentCount} detail="Önümüzdeki 7 gün içinde" />
         <MetricLinkCard action="Tamamlananları Gör" href={`/appointments?status=COMPLETED&date=${data.todayDate}`} icon={CheckCircle2} label="Bugün Tamamlanan Tedaviler" value={data.completedTodayCount} detail="Tamamlandı durumundaki randevular" />
       </section>
+      <FollowUpOverview summary={data.followUps} />
       <Section title="Bugünkü Randevularım" action={<Link className="text-xs font-medium text-[var(--accent-strong)] hover:underline" href="/appointments">Tüm randevularım</Link>}>
         {data.appointments.length === 0 ? (
           <EmptyState>Bugün randevunuz bulunmuyor.</EmptyState>
@@ -416,6 +464,7 @@ export function StaffDashboard({
         <MetricLinkCard action="Randevuları Gör" detail="Geliş kaydı olmadığından iptal hariç" href="/appointments" icon={CalendarDays} label="Bugünkü Randevular" value={data.todayAppointmentCount} />
         <MetricLinkCard action="Ödemeleri Gör" href="/payments" icon={CreditCard} label="Bekleyen Ödemeler" value={<MoneyTotals totals={data.outstandingBalances} />} detail="İptal edilmemiş tedavi planlarında kalan tutar" />
       </section>
+      <FollowUpOverview summary={data.followUps} />
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
         <Section title="Bugünkü Randevular" action={<Link className="text-xs font-medium text-[var(--accent-strong)] hover:underline" href="/appointments">Tüm randevular</Link>}>
           <AppointmentRows appointments={data.appointments} showDoctor />

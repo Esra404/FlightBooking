@@ -30,6 +30,22 @@ const ACTION_LABELS: Record<string, string> = {
   PAYMENT_UPDATED: "Ödeme güncellendi",
   PATIENT_DOCUMENT_UPLOADED: "Hasta belgesi yüklendi",
   PATIENT_DOCUMENT_DELETED: "Hasta belgesi silindi",
+  FREE_TREATMENT_APPLICATION_CREATED: "Ücretsiz tedavi planı başvurusu oluşturuldu",
+  FREE_TREATMENT_APPLICATION_UPDATED: "Ücretsiz tedavi planı başvurusu güncellendi",
+  FREE_TREATMENT_APPLICATION_STATUS_CHANGED: "Ücretsiz tedavi planı başvuru durumu değiştirildi",
+  FREE_TREATMENT_APPLICATION_ASSESSMENT_UPDATED: "Başvuru değerlendirme notu güncellendi",
+  FREE_TREATMENT_APPLICATION_ASSIGNED: "Ücretsiz tedavi planı başvurusu sorumlusu değiştirildi",
+  FREE_TREATMENT_APPLICATION_PATIENT_LINKED: "Başvuru hasta kaydıyla ilişkilendirildi",
+  FREE_TREATMENT_APPLICATION_PATIENT_CREATED: "Başvurudan hasta kaydı oluşturuldu",
+  TRAVEL_SUPPORT_CREATED: "Seyahat desteği kaydı oluşturuldu",
+  TRAVEL_SUPPORT_UPDATED: "Seyahat desteği kaydı güncellendi",
+  TRAVEL_SUPPORT_ASSIGNED: "Seyahat desteği sorumlusu değiştirildi",
+  TRAVEL_SUPPORT_STATUS_CHANGED: "Seyahat desteği genel durumu değiştirildi",
+  TRAVEL_SUPPORT_PROCESS_STATUS_CHANGED: "Seyahat desteği transfer veya konaklama durumu değiştirildi",
+  PATIENT_COMMUNICATION_CREATED: "Hasta iletişim kaydı oluşturuldu",
+  PATIENT_COMMUNICATION_ASSIGNED: "Hasta iletişim kaydı sorumlusu atandı",
+  PATIENT_COMMUNICATION_UPDATED: "Hasta iletişim kaydı güncellendi",
+  PATIENT_COMMUNICATION_FOLLOW_UP_CHANGED: "Hasta geri dönüş durumu değiştirildi",
 };
 const ENTITY_LABELS: Record<string, string> = {
   Patient: "Hasta",
@@ -39,6 +55,9 @@ const ENTITY_LABELS: Record<string, string> = {
   TreatmentPlan: "Tedavi Planı",
   Payment: "Ödeme",
   PatientDocument: "Hasta Belgesi",
+  FreeTreatmentApplication: "Ücretsiz Tedavi Planı Başvurusu",
+  PatientTravelSupport: "Seyahat ve Transfer Desteği",
+  PatientCommunication: "Hasta İletişim Kaydı",
   User: "Kullanıcı",
 };
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

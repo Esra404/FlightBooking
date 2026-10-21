@@ -9,10 +9,24 @@ import { canDoctorAccessPatient } from "@/lib/auth/doctor-access";
 import { setPatientActiveAction } from "@/server/actions/patients";
 import { PatientToothChart } from "@/components/patients/patient-tooth-chart";
 import { formatMoney, sumPlanItems } from "@/lib/finance/decimal";
+import { patientCommunicationWhereForUser } from "@/lib/patient-communications/access-scope";
+import {
+  PATIENT_COMMUNICATION_TYPE_LABELS,
+  PATIENT_FOLLOW_UP_STATUS_LABELS,
+} from "@/lib/validations/patient-communication";
 
 function formatDate(value: Date | null): string {
   if (!value) return "Belirtilmedi";
   return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long" }).format(value);
+}
+
+function formatCommunicationDate(value: Date | null): string {
+  if (!value) return "Belirtilmedi";
+  return new Intl.DateTimeFormat("tr-TR", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Istanbul",
+  }).format(value);
 }
 
 const TOOTH_STATUS_LABELS: Record<ToothStatus, string> = {
@@ -203,6 +217,50 @@ export default async function PatientDetailPage({
     }),
   ]);
 
+  let communications: {
+    id: string;
+    type: keyof typeof PATIENT_COMMUNICATION_TYPE_LABELS;
+    contactedAt: Date | null;
+    summary: string | null;
+    followUpAt: Date | null;
+    followUpStatus: keyof typeof PATIENT_FOLLOW_UP_STATUS_LABELS;
+    createdByUserId: string;
+    assignedTo: { name: string } | null;
+  }[] = [];
+  let communicationLoadError = false;
+  try {
+    communications = await prisma.patientCommunication.findMany({
+      where: {
+        AND: [
+          { patientId: patient.id },
+          patientCommunicationWhereForUser(user),
+        ],
+      },
+      orderBy: [{ contactedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      take: 10,
+      select: {
+        id: true,
+        type: true,
+        contactedAt: true,
+        summary: true,
+        followUpAt: true,
+        followUpStatus: true,
+        createdByUserId: true,
+        assignedTo: { select: { name: true } },
+      },
+    });
+  } catch (error) {
+    const errorCode =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof error.code === "string"
+        ? error.code
+        : "UNKNOWN";
+    console.error("Hasta iletişim geçmişi yüklenemedi.", { errorCode });
+    communicationLoadError = true;
+  }
+
   const fullName = `${patient.firstName} ${patient.lastName}`;
 
   return (
@@ -252,6 +310,95 @@ export default async function PatientDetailPage({
           Hasta durumu güncellenirken bir hata oluştu.
         </p>
       ) : null}
+
+      <section
+        aria-labelledby="patient-communications-title"
+        className="rounded-md border border-[var(--line)] bg-white p-5 sm:p-7"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--line)] pb-4">
+          <div>
+            <h2
+              className="text-base font-semibold text-[var(--ink)]"
+              id="patient-communications-title"
+            >
+              İletişim ve Takip Geçmişi
+            </h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              Görüşme sonuçları ve planlanan geri dönüşler.
+            </p>
+          </div>
+          <Link
+            className="inline-flex min-h-9 items-center justify-center rounded-md bg-[var(--accent-strong)] px-3 text-sm font-medium text-white hover:bg-[#19483f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            href={`/patient-communications/new?patientId=${patient.id}`}
+          >
+            İletişim kaydı ekle
+          </Link>
+        </div>
+        {communicationLoadError ? (
+          <p
+            className="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+            role="alert"
+          >
+            İletişim geçmişi yüklenemedi. Gerekirse sistem yöneticisine başvurun.
+          </p>
+        ) : communications.length === 0 ? (
+          <p className="mt-4 text-sm text-[var(--muted)]">
+            Bu hasta için görüntülenebilir iletişim kaydı bulunmuyor.
+          </p>
+        ) : (
+          <ol className="mt-2 divide-y divide-[var(--line)]">
+            {communications.map((communication) => {
+              const canEdit =
+                user.role !== Role.DOCTOR ||
+                communication.createdByUserId === user.id;
+              return (
+                <li
+                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
+                  key={communication.id}
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[var(--ink)]">
+                      {PATIENT_COMMUNICATION_TYPE_LABELS[communication.type]}
+                      {" · "}
+                      {formatCommunicationDate(communication.contactedAt)}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[var(--muted)]">
+                      {communication.summary ?? "Görüşme sonucu belirtilmedi."}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      Geri dönüş: {formatCommunicationDate(communication.followUpAt)}
+                      {" · "}
+                      {PATIENT_FOLLOW_UP_STATUS_LABELS[communication.followUpStatus]}
+                      {" · "}
+                      Sorumlu: {communication.assignedTo?.name ?? "Atanmamış"}
+                    </p>
+                  </div>
+                  {canEdit ? (
+                    <Link
+                      className="shrink-0 text-sm font-medium text-[var(--accent-strong)] hover:underline"
+                      href={`/patient-communications/${communication.id}/edit`}
+                    >
+                      Düzenle
+                    </Link>
+                  ) : (
+                    <span className="shrink-0 text-xs text-[var(--muted)]">
+                      Salt okunur
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {communications.length === 10 ? (
+          <Link
+            className="mt-3 inline-flex text-sm font-medium text-[var(--accent-strong)] hover:underline"
+            href="/patient-communications"
+          >
+            Tüm iletişim kayıtlarına git
+          </Link>
+        ) : null}
+      </section>
 
       <section aria-labelledby="patient-details-title" className="rounded-md border border-[var(--line)] bg-white p-5 sm:p-7">
         <div className="flex items-center gap-3 border-b border-[var(--line)] pb-4">

@@ -69,12 +69,14 @@ export function Sidebar({ role, mobileOpen, onClose }: SidebarProps) {
                     <li key={item.href}>
                       <Link
                         aria-current={active ? "page" : undefined}
-                        className={`group flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-emerald-200 ${active ? "bg-[#d9eee7] text-[#173d37]" : "text-white/75 hover:bg-white/10 hover:text-white"}`}
+                        className={`group flex min-h-10 items-center gap-3 rounded-md px-3 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-emerald-200 ${active ? "bg-[#d9eee7] text-[#173d37]" : "text-white/75 hover:bg-white/10 hover:text-white"}`}
                         href={item.href}
                         onClick={onClose}
                       >
                         <Icon aria-hidden="true" className="shrink-0" size={18} strokeWidth={1.8} />
-                        <span className="truncate">{item.label}</span>
+                        <span className="min-w-0 flex-1 whitespace-normal break-words leading-5">
+                          {item.label}
+                        </span>
                       </Link>
                     </li>
                   );

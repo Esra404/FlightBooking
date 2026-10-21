@@ -67,6 +67,68 @@ Bu yerel dosya deposu üretim ortamı için dayanıklı bir storage çözümü d
 Üretimde uygulamanın private ve kalıcı bir volume ile çalıştırılması veya ayrıca
 onaylanmış bir storage sağlayıcısına geçilmesi gerekir.
 
+## Ücretsiz Tedavi Planı Başvuruları
+
+Ücretsiz tedavi planı başvuruları, `/free-treatment-applications` altında yalnızca CRM
+içinden yönetilir; halka açık bir başvuru formu veya hasta portalı değildir.
+`ADMIN` ve `STAFF` başvuru oluşturabilir ve tüm başvuruları yönetebilir.
+`DOCTOR` yalnızca kendisine atanmış ve sorumlu doktoru olduğu hasta kaydına
+bağlanmış başvuruları görebilir; sadece durum ve değerlendirme notunu
+güncelleyebilir.
+
+Başvuru, `Patient` ve `TreatmentPlan` kayıtlarından ayrı tutulur. Hasta kaydı
+otomatik oluşturulmaz; yetkili personel başvurudan açıkça hasta oluşturabilir
+veya mevcut bir hastayı ilişkilendirebilir. Yeni hasta oluştururken sorumlu
+doktor seçilmesi gerekir.
+
+Başvuru tablosu için `20261019124652_free_treatment_applications` Prisma
+migration'ı gerekir. Migration veritabanına uygulanmadan bu modülün sayfalarını
+kullanmayın. Veritabanı migration'larını yalnızca hedef ortam ve etkiler
+incelendikten sonra projenin onaylı dağıtım sürecinde uygulayın.
+
+## Seyahat ve Transfer Desteği
+
+Seyahat destek kayıtları `/travel-support` altında, klinik personelinin
+hastaların seyahat tarihlerini, transfer ve konaklama süreçlerini takip etmesi
+için kullanılır. Bu modül bilet veya otel satın almaz ve ödeme işlemez.
+`ADMIN` ve `STAFF` kayıtları oluşturup yönetebilir. `DOCTOR` yalnızca mevcut
+hasta erişim kuralları kapsamında kendi hastalarının kayıtlarını görüntüleyebilir.
+
+Her seyahat destek kaydı bir `Patient` ile ilişkilidir. İsteğe bağlı randevu
+ve tedavi planı bağlantıları kaydedilirken aynı hastaya ait oldukları sunucuda
+doğrulanır. Hasta bağlantısı kaydı korumak için silinemez; ilişkili randevu,
+tedavi planı veya sorumlu kullanıcı silinirse ilgili isteğe bağlı bağlantı
+temizlenir, seyahat destek kaydı korunur. Transfer ve konaklama durumları
+birbirinden bağımsız izlenir. Durum ve sorumlu değişiklikleri `AuditLog` içinde
+notların içeriği kaydedilmeden tutulur.
+
+`20261019162000_travel_support` Prisma migration'ı yeni enum'lar ve boş
+`PatientTravelSupport` tablosu ekler. Migration dosyasını hazırlamak veritabanına
+uygulamak anlamına gelmez. Veritabanı migration'ları hedef ortam ve etkiler
+incelendikten, ayrıca açık onay alındıktan sonra uygulanmalıdır.
+
+## Hasta İletişimi ve Takip
+
+Hasta iletişim kayıtları `/patient-communications` altında, manuel görüşme
+kaydı ve planlanmış geri dönüşleri izlemek için kullanılır. Açık, yaklaşan ve
+geciken geri dönüşler `/patient-follow-ups` sayfasında listelenir. Harici
+mesajlaşma, telefon veya e-posta gönderimi yapılmaz.
+
+`ADMIN` ve `STAFF` tüm iletişim kayıtlarını görüntüleyebilir ve yönetebilir.
+`DOCTOR` yalnızca kendi oluşturduğu kayıtları görüntüleyebilir; hastanın
+sorumlu doktoru değiştikten sonra da kendi eski kaydını okuyabilir. Bu geçmiş
+erişim, hastanın güncel detayına erişim, yeni kayıt oluşturma veya eski kaydı
+düzenleme yetkisi vermez. Doktor yeni kayıtları yalnızca halen kendisine
+atanmış aktif hastalar için oluşturabilir; düzenleme de kendi oluşturduğu ve
+hâlen kendisine atanmış hastaya bağlı kayıtlarla sınırlıdır.
+
+Görüşme özetlerinde yalnızca gerekli kısa operasyonel bilgileri tutun; gereksiz
+hassas sağlık veya kişisel bilgi kaydetmeyin. Audit kaydında görüşme metni
+tutulmaz. `20261019205900_patient_communications` migration'ı yeni iletişim
+enum'larını ve `PatientCommunication` tablosunu ekler. Migration uygulanmadan
+bu modülün veritabanı işlemleri kullanılamaz; uygulamadan önce hedef veritabanı
+ve migration etkileri incelenmeli ve ayrıca açık onay alınmalıdır.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
